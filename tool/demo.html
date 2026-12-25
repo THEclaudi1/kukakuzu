@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:">
+<title>区画図の候補を絞り込む · kukakuzu</title>
+<style>
+*{box-sizing:border-box}body{--accent:#924009;margin:0;background:#f5f6f3;color:#1b2b35;font:16px/1.65 system-ui,sans-serif}
+main{max-width:1050px;margin:0 auto;padding:4vh 5%}header{display:flex;align-items:center;justify-content:space-between;font:600 14px/2 monospace;color:var(--accent);border-bottom:1px solid #cbd4d6;padding-bottom:12px}header span{font-size:11px;letter-spacing:.1em}h1{font-size:clamp(26px,4vw,40px);margin:32px 0 0;letter-spacing:-.03em}p,footer{color:#4c6067;font-size:14px;margin:8px 0 20px}section{display:grid;grid-template-columns:2fr 3fr;gap:18px}article,form,details{min-width:0;background:white;border:1px solid #d8e1e2;border-radius:16px;padding:clamp(14px,2.2vw,26px)}
+input,button,textarea,select{width:100%;border:1px solid #c6d2d2;border-radius:8px;color:inherit;accent-color:var(--accent);padding:9px 11px;font:400 16px/1.45 system-ui;background:#fafcfc}
+input[type=range]{padding:0}button,summary{cursor:pointer;font-weight:600;color:var(--accent)}button{width:auto;padding:8px 12px;font-size:14px;background:white}button:hover,button:focus-visible{background:#eef4f4;border-color:var(--accent)}label{display:block;font-size:14px;font-weight:600;margin-bottom:14px}label>*{margin-top:5px}b,.big{color:var(--accent)}.big{font-weight:700;font-size:26px;line-height:1.4}small{display:block;color:#526774;font-size:13px}div.row{padding:10px 0;border-top:1px solid #e1e7e7;overflow-wrap:anywhere}details,footer{margin-top:18px}textarea{resize:vertical}#code{font:14px/1.5 monospace;margin:14px 0}canvas{display:block;max-height:220px;max-width:100%;margin:0 auto 16px;border:1px solid #d8e1e2}mark{background:#ffde82;border-radius:3px}#preview{overflow-wrap:anywhere;white-space:pre-wrap;line-height:28px;font-size:18px;max-width:100%;border-left:2px solid var(--accent);padding-left:10px;margin:20px 0}#msg{margin-left:10px;font-size:13px}a{color:var(--accent)}
+@media(max-width:680px){section{grid-template-columns:1fr}main{padding:18px 4%}h1{margin-top:20px}}
+</style>
+<main><header>kukakuzu<span>OFFLINE / 01</span></header>
+<h1>区画図の候補を絞り込む</h1><p>白黒の線画と写真を比較。手元の画像もブラウザ内だけで処理し、外部へ送信しません。</p>
+<section><form id="controls"><label>サンプル<select id="mode"><option value="plan">白黒の区画図</option><option value="pastel">色付きの区画図</option><option value="gray">白黒の濃淡（合成）</option><option value="color">カラーノイズ</option><option value="empty">白紙</option></select></label>
+<label>手元の画像（10MBまで）<input type="file" id="file" accept="image/jpeg,image/png,image/webp"></label><small id="error"></small>
+<label>画像の説明<input type="text" id="caption" maxlength="100" placeholder="例　現地案内図"></label>
+<label>判定しきい値　<b id="value"></b><input type="range" id="threshold" value="64" min="0" max="100"></label><button id="reset" type="reset">初期値に戻す</button></form>
+<article aria-live="polite"><canvas width="160" height="160" id="canvas" aria-label="判定対象の画像"></canvas><div class="big" id="result"></div><p id="reason"></p><div id="metrics"></div></article></section>
+<details open><summary>TypeScript の使用例</summary><textarea aria-label="Code" id="code" rows="5" readonly></textarea><button id="copy">コードをコピー</button><span role="status" id="msg"></span></details>
+<footer>サンプルはすべて合成画像です。スコアは候補の並べ替えに使う目安です。長辺900pxまで縮小して表示します。</footer></main>
+<!-- SDK-LICENSE -->
+<script>
+const el=id=>document.getElementById(id),code=el('code'),controls=el('controls')
+controls.onsubmit=e=>e.preventDefault()
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(code.value);el('msg').textContent='コピーしました'}catch{code.select();el('msg').textContent='選択しました。Ctrl / ⌘ + C でコピー'}}
+/* LIBRARY */
+const canvas=el('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true})
+let current,serial=0
+function sample(){
+ serial++;el('file').value='';el('error').textContent=''
+ current=fixture(el('mode').value)
+ canvas.width=current.width;canvas.height=current.height;ctx.putImageData(new ImageData(current.data,current.width,current.height),0,0)
+ render()
+}
+function render(){
+ const caption=el('caption').value,threshold=Number(el('threshold').value)/100
+ el('value').textContent=threshold.toFixed(2)
+ const {category,metrics:m,score,reasons}=classifyPlot(current,caption,{threshold})
+ el('result').textContent=({plot:'区画図の候補（要確認）',unknown:'判定保留',blank:'白紙・単色',floor:'間取り図の説明あり',map:'地図の説明あり',photo:'写真・濃淡の多い画像'})[category]
+ el('reason').textContent='候補スコア '+score.toFixed(2)+' ／ '+(m.monochrome?'白黒':'カラー')+' ／ 長い辺 '+m.runs+' 本'
+ el('metrics').textContent='白地 '+(m.paper*100).toFixed(1)+'%　暗部 '+(m.ink*100).toFixed(1)+'%　平坦部 '+(m.flat*100).toFixed(1)+'%'
+ const hint=document.createElement('small');hint.textContent=reasons.join(' · ');el('metrics').append(hint)
+ code.value="import { classifyPlot } from 'kukakuzu';\nconst image = ctx.getImageData(0, 0, canvas.width, canvas.height);\nconst result = classifyPlot(image, "+JSON.stringify(caption)+", { threshold: "+threshold+" });\nconsole.log(result.category, result.metrics, result.reasons);"
+}
+el('file').onchange=async()=>{
+ const id=++serial,file=el('file').files[0];if(!file)return sample()
+ el('error').textContent=''
+ try{
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10000000)throw Error()
+ const img=await createImageBitmap(file)
+ try{
+ if(id!==serial)return
+ const scale=Math.min(1,900/Math.max(img.width,img.height))
+ if(Math.min(img.width,img.height)*scale<2)throw Error()
+ canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale)
+ ctx.drawImage(img,0,0,canvas.width,canvas.height)
+ current=ctx.getImageData(0,0,canvas.width,canvas.height);render()
+ }finally{img.close()}
+ }catch{if(id===serial)el('error').textContent='読み込めません。前の結果を表示中です。JPEG・PNG・WebP をお試しください。'}
+}
+el('mode').onchange=sample;el('threshold').oninput=el('caption').oninput=render;controls.onreset=()=>setTimeout(sample,0);sample()
+</script></html>

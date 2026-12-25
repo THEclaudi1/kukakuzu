@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:">
+<title>区画図の候補を絞り込む · kukakuzu</title>
+<style>
+*{box-sizing:border-box}body{--accent:#924009;margin:0;background:#f5f6f3;color:#1b2b35;font:16px/1.65 system-ui,sans-serif}
+main{max-width:1050px;margin:0 auto;padding:4vh 5%}header{display:flex;align-items:center;justify-content:space-between;font:600 14px/2 monospace;color:var(--accent);border-bottom:1px solid #cbd4d6;padding-bottom:12px}header span{font-size:11px;letter-spacing:.1em}h1{font-size:clamp(26px,4vw,40px);margin:32px 0 0;letter-spacing:-.03em}p,footer{color:#4c6067;font-size:14px;margin:8px 0 20px}section{display:grid;grid-template-columns:2fr 3fr;gap:18px}article,form,details{min-width:0;background:white;border:1px solid #d8e1e2;border-radius:16px;padding:clamp(14px,2.2vw,26px)}
+input,button,textarea,select{width:100%;border:1px solid #c6d2d2;border-radius:8px;color:inherit;accent-color:var(--accent);padding:9px 11px;font:400 16px/1.45 system-ui;background:#fafcfc}
+input[type=range]{padding:0}button,summary{cursor:pointer;font-weight:600;color:var(--accent)}button{width:auto;padding:8px 12px;font-size:14px;background:white}button:hover,button:focus-visible{background:#eef4f4;border-color:var(--accent)}label{display:block;font-size:14px;font-weight:600;margin-bottom:14px}label>*{margin-top:5px}b,.big{color:var(--accent)}.big{font-weight:700;font-size:26px;line-height:1.4}small{display:block;color:#526774;font-size:13px}div.row{padding:10px 0;border-top:1px solid #e1e7e7;overflow-wrap:anywhere}details,footer{margin-top:18px}textarea{resize:vertical}#code{font:14px/1.5 monospace;margin:14px 0}canvas{display:block;max-height:220px;max-width:100%;margin:0 auto 16px;border:1px solid #d8e1e2}mark{background:#ffde82;border-radius:3px}#preview{overflow-wrap:anywhere;white-space:pre-wrap;line-height:28px;font-size:18px;max-width:100%;border-left:2px solid var(--accent);padding-left:10px;margin:20px 0}#msg{margin-left:10px;font-size:13px}a{color:var(--accent)}
+@media(max-width:680px){section{grid-template-columns:1fr}main{padding:18px 4%}h1{margin-top:20px}}
+</style>
+<main><header>kukakuzu<span>OFFLINE / 01</span></header>
+<h1>区画図の候補を絞り込む</h1><p>白黒の線画と写真を比較。手元の画像もブラウザ内だけで処理し、外部へ送信しません。</p>
+<section><form id="controls"><label>サンプル<select id="mode"><option value="plan">白黒の区画図</option><option value="pastel">色付きの区画図</option><option value="gray">白黒の濃淡（合成）</option><option value="color">カラーノイズ</option><option value="empty">白紙</option></select></label>
+<label>手元の画像（10MBまで）<input type="file" id="file" accept="image/jpeg,image/png,image/webp"></label><small id="error"></small>
+<label>画像の説明<input type="text" id="caption" maxlength="100" placeholder="例　現地案内図"></label>
+<label>判定しきい値　<b id="value"></b><input type="range" id="threshold" value="64" min="0" max="100"></label><button id="reset" type="reset">初期値に戻す</button></form>
+<article aria-live="polite"><canvas width="160" height="160" id="canvas" aria-label="判定対象の画像"></canvas><div class="big" id="result"></div><p id="reason"></p><div id="metrics"></div></article></section>
+<details open><summary>TypeScript の使用例</summary><textarea aria-label="Code" id="code" rows="5" readonly></textarea><button id="copy">コードをコピー</button><span role="status" id="msg"></span></details>
+<footer>サンプルはすべて合成画像です。スコアは候補の並べ替えに使う目安です。長辺900pxまで縮小して表示します。</footer></main>
+<!-- SDK-LICENSE -->
+<script>
+const el=id=>document.getElementById(id),code=el('code'),controls=el('controls')
+controls.onsubmit=e=>e.preventDefault()
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(code.value);el('msg').textContent='コピーしました'}catch{code.select();el('msg').textContent='選択しました。Ctrl / ⌘ + C でコピー'}}
+function between(v, lo, hi) {
+    if (!Number.isFinite(v) || v < lo || v > hi)
+        throw new RangeError('Invalid threshold or pixel count');
+    return v;
+}
+/** Extract geometry and tone statistics with O(width) working memory.
+ * Transparent pixels are composited on white paper.
+ */
+function measure(image, options = {}) {
+    const { width: w, height: h, data } = image, n = w * h;
+    const cap = between(options.maxPixels ?? 16000000, 1, 64000000);
+    if (!Number.isSafeInteger(w) ||
+        !Number.isSafeInteger(h) ||
+        w < 2 ||
+        h < 2 ||
+        n > cap ||
+        data.length !== n * 4 ||
+        data.BYTES_PER_ELEMENT !== 1)
+        throw new RangeError('Invalid RGBA dimensions');
+    const white = between(options.whiteLevel ?? 238, 1, 255), edge = between(options.edgeContrast ?? 42, 1, 255);
+    let paper = 0, dark = 0, color = 0, flat = 0, weak = 0, strong = 0, runs = 0, longest = 0;
+    const bins = new Uint32Array(32);
+    const previous = new Uint8Array(w), vertical = new Uint32Array(w);
+    const hNeed = Math.max(5, Math.ceil(w / 9)), vNeed = Math.max(5, Math.ceil(h / 9));
+    // A long aligned contrast edge is more useful than a high count of isolated edges.
+    for (let y = 0; y < h; y++) {
+        let last = 0, horizontal = 0;
+        for (let x = 0; x < w; x++) {
+            const i = 4 * (y * w + x), alpha = data[i + 3] / 255;
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            const tone = Math.round(255 + (0.2126 * r + 0.7152 * g + 0.0722 * b - 255) * alpha);
+            const saturation = (Math.max(r, g, b) - Math.min(r, g, b)) * alpha;
+            bins[tone >> 3] = bins[tone >> 3] + 1;
+            if (tone >= white && saturation < 18)
+                paper++;
+            if (tone <= 95)
+                dark++;
+            if (saturation >= 18)
+                color++;
+            const dx = x ? Math.abs(tone - last) : 0, dy = y ? Math.abs(tone - previous[x]) : 0;
+            const diff = Math.max(dx, dy);
+            if (diff <= 4)
+                flat++;
+            else if (diff < edge)
+                weak++;
+            else
+                strong++;
+            horizontal = dy >= edge ? horizontal + 1 : 0;
+            vertical[x] = dx >= edge ? vertical[x] + 1 : 0;
+            if (horizontal === hNeed)
+                runs++;
+            if (vertical[x] === vNeed)
+                runs++;
+            longest = Math.max(longest, horizontal / w, vertical[x] / h);
+            last = tone;
+            previous[x] = tone;
+        }
+    }
+    const concentration = [...bins]
+        .sort((a, b) => b - a)
+        .slice(0, 4)
+        .reduce((a, b) => a + b, 0) / n;
+    return {
+        paper: paper / n,
+        ink: dark / n,
+        color: color / n,
+        flat: flat / n,
+        texture: weak / n,
+        edges: strong / n,
+        longest,
+        runs,
+        concentration,
+        monochrome: color / n <= 0.015,
+    };
+}
+/** Read common Japanese real estate captions. Negative context overrides a plot label. */
+function captionHint(text) {
+    const s = text.normalize('NFKC').replace(/\s/g, '');
+    if (/間取|参考プラン|平面図|建物プラン/.test(s))
+        return 'floor';
+    if (/案内図|地図|周辺図|アクセスマップ|位置図/.test(s))
+        return 'map';
+    if (/現地写真|現況写真|外観|内観|前面道路写真|航空写真/.test(s))
+        return 'photo';
+    if (/区画図|土地図|敷地図|地形図|測量図|分筆図|全体区画|区割図|画地図/.test(s))
+        return 'plot';
+    return undefined;
+}
+/** Rank a possible parcel plan without uploading image data.
+ * @example
+ * const pixels = new Uint8Array(64 * 64 * 4)
+ * classifyPlot({width:64,height:64,data:pixels},'区画図')
+ */
+function classifyPlot(image, caption = '', options = {}) {
+    const m = measure(image, options), hint = options.captionHint?.(caption) ?? captionHint(caption);
+    const threshold = between(options.threshold ?? 0.64, 0, 1);
+    const reasons = [];
+    // Score is a ranking heuristic. A caption alone must never turn a blank scan into a plan.
+    const finish = (category, score, reason) => ({
+        category,
+        score,
+        metrics: m,
+        reasons: [...reasons, reason],
+        needsReview: category === 'plot' || category === 'unknown',
+    });
+    if (m.flat === 1 || m.paper === 1)
+        return finish('blank', 0, 'no-detail');
+    if (hint && hint !== 'plot')
+        return finish(hint, 0, 'caption-' + hint);
+    if (m.flat < 0.4 || m.texture > 0.48 || m.edges > 0.42)
+        return finish('photo', 0, 'continuous-tone');
+    if (m.edges < 0.0002 || Math.min(image.width, image.height) < 12)
+        return finish('unknown', 0, 'insufficient-detail');
+    let score = 0;
+    function add(condition, weight, reason) {
+        if (condition) {
+            score += weight;
+            reasons.push(reason);
+        }
+    }
+    add(m.flat >= 0.77, 0.19, 'flat-fills');
+    add(m.concentration >= 0.84, 0.14, 'limited-tones');
+    add(m.runs >= 3, 0.2, 'aligned-edges');
+    add(m.paper > 0.3, 0.09, 'white-margin');
+    add(m.edges >= 0.001 && m.edges <= 0.2, 0.14, 'line-density');
+    add(m.ink >= 0.002 && m.ink <= 0.4, 0.09, 'dark-ink');
+    add(hint === 'plot', 0.15, 'caption-plot');
+    score = Math.round(score * 100) / 100;
+    if (m.runs < 2 && hint !== 'plot')
+        return finish('unknown', score, 'unclear-geometry');
+    return score >= threshold
+        ? finish('plot', score, 'candidate')
+        : finish('unknown', score, 'below-threshold');
+}
+/** Keep the original object and its index. No input is sorted in place. */
+function rankPlots(items, read, options = {}) {
+    return items
+        .map((item, index) => {
+        const { image, caption } = read(item);
+        return { item, index, ...classifyPlot(image, caption, options) };
+    })
+        .filter((v) => v.category === 'plot')
+        .sort((a, b) => b.score - a.score || a.index - b.index);
+}
+
+// Synthetic fixtures. No scanned images, customer files or remote URLs.
+function fixture(mode, size = 160) {
+  const data = new Uint8ClampedArray(size * size * 4);
+  let seed = 111;
+  function noise() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed >>> 24;
+  }
+  for (let i = 0; i < size * size; i++) {
+    const x = i % size,
+      y = Math.floor(i / size);
+    const frame = x >= 20 && x <= 140 && y >= 24 && y <= 130;
+    const stroke =
+      frame &&
+      (x < 23 ||
+        x > 137 ||
+        y < 27 ||
+        y > 127 ||
+        Math.abs(x - 78) < 2 ||
+        Math.abs(y - 84) < 2);
+    let pixel = stroke
+      ? [32, 32, 32]
+      : mode === 'pastel' && frame
+        ? x < 78
+          ? [198, 240, 216]
+          : [248, 224, 170]
+        : [255, 255, 255];
+    if (mode === 'gray') {
+      const light = 30 + Math.floor(0.45 * noise() + 0.58 * y);
+      pixel = [light, light, light];
+    }
+    if (mode === 'color') pixel = [noise(), noise(), noise()];
+    if (mode === 'empty') pixel = [255, 255, 255];
+    data.set([...pixel, 255], 4 * i);
+  }
+  return { width: size, height: size, data };
+}
+
+const canvas=el('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true})
+let current,serial=0
+function sample(){
+ serial++;el('file').value='';el('error').textContent=''
+ current=fixture(el('mode').value)
+ canvas.width=current.width;canvas.height=current.height;ctx.putImageData(new ImageData(current.data,current.width,current.height),0,0)
+ render()
+}
+function render(){
+ const caption=el('caption').value,threshold=Number(el('threshold').value)/100
+ el('value').textContent=threshold.toFixed(2)
+ const {category,metrics:m,score,reasons}=classifyPlot(current,caption,{threshold})
+ el('result').textContent=({plot:'区画図の候補（要確認）',unknown:'判定保留',blank:'白紙・単色',floor:'間取り図の説明あり',map:'地図の説明あり',photo:'写真・濃淡の多い画像'})[category]
+ el('reason').textContent='候補スコア '+score.toFixed(2)+' ／ '+(m.monochrome?'白黒':'カラー')+' ／ 長い辺 '+m.runs+' 本'
+ el('metrics').textContent='白地 '+(m.paper*100).toFixed(1)+'%　暗部 '+(m.ink*100).toFixed(1)+'%　平坦部 '+(m.flat*100).toFixed(1)+'%'
+ const hint=document.createElement('small');hint.textContent=reasons.join(' · ');el('metrics').append(hint)
+ code.value="import { classifyPlot } from 'kukakuzu';\nconst image = ctx.getImageData(0, 0, canvas.width, canvas.height);\nconst result = classifyPlot(image, "+JSON.stringify(caption)+", { threshold: "+threshold+" });\nconsole.log(result.category, result.metrics, result.reasons);"
+}
+el('file').onchange=async()=>{
+ const id=++serial,file=el('file').files[0];if(!file)return sample()
+ el('error').textContent=''
+ try{
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10000000)throw Error()
+ const img=await createImageBitmap(file)
+ try{
+ if(id!==serial)return
+ const scale=Math.min(1,900/Math.max(img.width,img.height))
+ if(Math.min(img.width,img.height)*scale<2)throw Error()
+ canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale)
+ ctx.drawImage(img,0,0,canvas.width,canvas.height)
+ current=ctx.getImageData(0,0,canvas.width,canvas.height);render()
+ }finally{img.close()}
+ }catch{if(id===serial)el('error').textContent='読み込めません。前の結果を表示中です。JPEG・PNG・WebP をお試しください。'}
+}
+el('mode').onchange=sample;el('threshold').oninput=el('caption').oninput=render;controls.onreset=()=>setTimeout(sample,0);sample()
+</script></html>
