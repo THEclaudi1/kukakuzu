@@ -39,6 +39,12 @@ test('negative caption wins', () => {
   ])
     assert.equal(classifyPlot(plot, label).category, expected);
 });
+test('敷地図に含まれる地図と、独立した地図の説明を区別する', () => {
+  assert.equal(captionHint('角地の敷地図'), 'plot');
+  assert.equal(classifyPlot(plot, '敷地図').category, 'plot');
+  assert.equal(captionHint('敷地図・周辺地図'), 'map');
+  assert.equal(captionHint('地図'), 'map');
+});
 test('disclaimer', () =>
   assert.equal(captionHint('区 画 図（現況優先）'), 'plot'));
 test('custom vocabulary', () =>

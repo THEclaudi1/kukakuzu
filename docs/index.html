@@ -9,16 +9,40 @@ main{max-width:1050px;margin:0 auto;padding:4vh 5%}header{display:flex;align-ite
 input,button,textarea,select{width:100%;border:1px solid #c6d2d2;border-radius:8px;color:inherit;accent-color:var(--accent);padding:9px 11px;font:400 16px/1.45 system-ui;background:#fafcfc}
 input[type=range]{padding:0}button,summary{cursor:pointer;font-weight:600;color:var(--accent)}button{width:auto;padding:8px 12px;font-size:14px;background:white}button:hover,button:focus-visible{background:#eef4f4;border-color:var(--accent)}label{display:block;font-size:14px;font-weight:600;margin-bottom:14px}label>*{margin-top:5px}b,.big{color:var(--accent)}.big{font-weight:700;font-size:26px;line-height:1.4}small{display:block;color:#526774;font-size:13px}div.row{padding:10px 0;border-top:1px solid #e1e7e7;overflow-wrap:anywhere}details,footer{margin-top:18px}textarea{resize:vertical}#code{font:14px/1.5 monospace;margin:14px 0}canvas{display:block;max-height:220px;max-width:100%;margin:0 auto 16px;border:1px solid #d8e1e2}mark{background:#ffde82;border-radius:3px}#preview{overflow-wrap:anywhere;white-space:pre-wrap;line-height:28px;font-size:18px;max-width:100%;border-left:2px solid var(--accent);padding-left:10px;margin:20px 0}#msg{margin-left:10px;font-size:13px}a{color:var(--accent)}
 @media(max-width:680px){section{grid-template-columns:1fr}main{padding:18px 4%}h1{margin-top:20px}}
+p.purpose{max-width:48em;line-height:1.65;margin:0 0 1em}h2.use-case{font-size:1.06rem;line-height:1.5;letter-spacing:normal;text-transform:none;margin:0 0 .35em;text-wrap:pretty}h2.use-case+p{margin-top:0;line-height:1.6}
+
+main{max-width:1300px;padding:28px 4%}section{grid-template-columns:1fr 1fr}
+#gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 18px}
+#gallery button{padding:5px 4px;line-height:1.5;color:inherit;font-size:13px;overflow-wrap:anywhere}
+#gallery [aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:#fff8ef}
+#gallery canvas{border:0;margin:0 0 5px;max-height:none;width:100%}
+#gallery small{font-size:12px}
+#gallery [data-kind=plot]{color:#14634f}
+#canvas{max-height:390px;object-fit:contain}
+#count{font-size:15px}label.toggle{display:flex;align-items:center;gap:8px;margin:0}
+#captions{width:18px;height:18px;margin:0}#error{color:#973f1b}
+h1{margin:18px 0 8px}p.purpose{max-width:64em}
+@media(max-width:900px){section{grid-template-columns:1fr}main{max-width:680px;padding:16px 3%}}
+@media(max-width:540px){#gallery{gap:5px}#gallery button,#gallery small{font-size:11px}#gallery button{padding:4px 1px}form,article{padding:12px}#canvas{max-height:260px}}
 </style>
-<main><header>kukakuzu<span>OFFLINE / 01</span></header>
-<h1>区画図の候補を絞り込む</h1><p>白黒の線画と写真を比較。手元の画像もブラウザ内だけで処理し、外部へ送信しません。</p>
-<section><form id="controls"><label>サンプル<select id="mode"><option value="plan">白黒の区画図</option><option value="pastel">色付きの区画図</option><option value="gray">白黒の濃淡（合成）</option><option value="color">カラーノイズ</option><option value="empty">白紙</option></select></label>
-<label>手元の画像（10MBまで）<input type="file" id="file" accept="image/jpeg,image/png,image/webp"></label><small id="error"></small>
-<label>画像の説明<input type="text" id="caption" maxlength="100" placeholder="例　現地案内図"></label>
-<label>判定しきい値　<b id="value"></b><input type="range" id="threshold" value="64" min="0" max="100"></label><button id="reset" type="reset">初期値に戻す</button></form>
-<article aria-live="polite"><canvas width="160" height="160" id="canvas" aria-label="判定対象の画像"></canvas><div class="big" id="result"></div><p id="reason"></p><div id="metrics"></div></article></section>
-<details open><summary>TypeScript の使用例</summary><textarea aria-label="Code" id="code" rows="5" readonly></textarea><button id="copy">コードをコピー</button><span role="status" id="msg"></span></details>
-<footer>サンプルはすべて合成画像です。スコアは候補の並べ替えに使う目安です。長辺900pxまで縮小して表示します。</footer></main>
+<main><header>kukakuzu<span>オフライン対応</span></header>
+<h1>掲載画像から区画図を探す</h1>
+<p class="purpose">画像の線や色と説明文から、区画図の候補を端末内で絞ります。AIモデルや外部への画像送信は不要です。大量の画像を仕分けたり、AIや人が詳しく確認する画像を選んだりできます。</p>
+<h2 class="use-case">使用例　6枚の販売資料から区画図を探す</h2>
+<p>図を選ぶと右側または下に拡大表示します。「掲載時の説明文を使う」を外すと、間取り図や案内図も候補に入ることがあります。</p>
+<section><form id="controls">
+<label class="toggle"><input type="checkbox" id="captions" checked>掲載時の説明文を使う</label>
+<b id="count" role="status"></b>
+<div id="gallery" role="group" aria-label="架空の販売資料6枚"></div>
+<label>判定しきい値　<b id="value"></b><input type="range" id="threshold" value="64" min="0" max="100" step="1"></label>
+<label>その他のサンプル<select id="mode"><option value="">販売資料から選択</option><option value="plan">白黒の線画</option><option value="pastel">色付きの線画</option><option value="gray">白黒の濃淡（合成）</option><option value="color">カラーノイズ</option><option value="empty">白紙</option></select></label>
+<label>手元の画像（JPEG・PNG・WebP、10MBまで）<input type="file" id="file" accept="image/jpeg,image/png,image/webp"></label><small id="error" role="alert"></small>
+<button id="reset" type="reset">初期値に戻す</button></form>
+<article aria-live="polite"><canvas width="160" height="160" id="canvas" aria-label="判定対象の画像"></canvas>
+<label>選択中の画像の説明<input type="text" id="caption" maxlength="100" placeholder="例　現地案内図"></label>
+<div class="big" id="result"></div><p id="reason"></p><div id="metrics"></div></article></section>
+<details open><summary>TypeScript の使用例</summary><textarea aria-label="使用例" id="code" rows="5" readonly></textarea><button id="copy">コードをコピー</button><span role="status" id="msg"></span></details>
+<footer>販売資料はすべて架空の概略図です。手元の画像もブラウザ内だけで処理します。スコアは候補の並べ替えに使う目安です。長辺900pxまで縮小して表示します。</footer></main>
 <!-- SDK-LICENSE -->
 <script>
 const el=id=>document.getElementById(id),code=el('code'),controls=el('controls')
@@ -104,7 +128,8 @@ function captionHint(text) {
     const s = text.normalize('NFKC').replace(/\s/g, '');
     if (/間取|参考プラン|平面図|建物プラン/.test(s))
         return 'floor';
-    if (/案内図|地図|周辺図|アクセスマップ|位置図/.test(s))
+    // 「敷地図」の末尾は地図扱いせず、別に記載された地図の説明は優先する。
+    if (/案内図|(?:^|[^敷])地図|周辺図|アクセスマップ|位置図/.test(s))
         return 'map';
     if (/現地写真|現況写真|外観|内観|前面道路写真|航空写真/.test(s))
         return 'photo';
@@ -207,22 +232,266 @@ function fixture(mode, size = 160) {
   return { width: size, height: size, data };
 }
 
+// 架空の販売資料。判定に渡す説明文は画像の描画と切り離す。
+const listings = [
+  ['estate', '全6区画の分譲地', '全体区画図'],
+  ['corner', '角地の寸法図', '敷地図'],
+  ['flag', '旗竿地を含む2区画', '土地の区画図'],
+  ['river', '緑道沿いの3区画', '販売区画図'],
+  ['rooms', '住戸の間取り', '参考間取り図'],
+  ['access', '駅からの経路', '現地案内図'],
+];
+
+// 840 × 560 の共通用紙に描き、利用者の画像と同じ RGBA で判定する。
+function drawListing(ctx, mode) {
+  const ink = mode === 'corner' ? '#202020' : '#223943';
+  const road = '#e6ebee', white = '#ffffff', green = '#276954';
+  function path(points, fill, width = 2, stroke = ink) {
+    ctx.beginPath();
+    for (const [x, y] of points) ctx.lineTo(x, y);
+    if (fill) {
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (width) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+  }
+  function box(x, y, w, h, fill, width = 2) {
+    path([[x,y],[x+w,y],[x+w,y+h],[x,y+h]], fill, width);
+  }
+  function text(label, x, y, size = 22, weight = 500, color = ink, angle = 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.font = weight + ' ' + size + 'px "Hiragino Sans", "Noto Sans CJK JP", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    ctx.fillText(label, 0, 0);
+    ctx.restore();
+  }
+  function dot(x, y, r, color) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, 2 * Math.PI);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  function north(x, y) {
+    text('N', x, y - 36, 21, 700);
+    path([[x,y-19],[x-14,y+29],[x,y+19],[x+14,y+29]], white);
+    path([[x,y-19],[x-14,y+29],[x,y+19]], ink, 0);
+  }
+  function lot(label, area, x, y, color = green) {
+    text(label, x, y - 23, 27, 700, color);
+    text(area + ' ㎡', x, y + 13, 24, 600);
+    text('約' + (area * 0.3025).toFixed(2) + '坪', x, y + 44, 18);
+  }
+  function tree(x, y) {
+    dot(x, y, 16, '#7caa75');
+    dot(x-5, y-4, 12, '#a9ca87');
+    dot(x+7, y-6, 8, '#91b771');
+  }
+  const up = -Math.PI / 2;
+  box(0, 0, 840, 560, white, 0);
+  if (mode === 'estate') {
+    box(0, 232, 840, 96, road, 0);
+    box(59, 0, 102, 560, road, 0);
+    text('公道  幅員 6.0 m', 109, 124, 21, 600, ink, up);
+    text('開発道路　幅員 5.0 m', 449, 280, 24, 600);
+    north(795, 90);
+    for (let i = 0; i < 6; i++) {
+      const x = 161 + i%3 * 195, y = i < 3 ? 32 : 328;
+      const sold = i === 1 || i === 5;
+      const corners = [[x,y],[x+195,y],[x+195,y+200],[x,y+200]];
+      if (i === 0) corners.splice(3,1,[x+20,y+200],[x,y+180]);
+      if (i === 3) corners.splice(0,1,[x,y+20],[x+20,y]);
+      path(corners, sold ? '#f5f4ee' : i < 3 ? '#d8efe3' : '#ffebc5', 3);
+      text(i%3 ? '10.20' : '9.15', x+98, y+(i<3?181:20), 17);
+      text('10.50', x+177, y+100, 16, 500, ink, up);
+      if (sold) {
+        text((i+1)+'号地', x+94, y+75, 25, 700);
+        box(x+35,y+101,120,40,'#ad5343',0);
+        text('成 約 済', x+95, y+122, 20, 700, white);
+      } else lot((i+1)+'号地', i%3 ? '107.10' : '106.55', x+92, y+(i<3?86:104));
+    }
+    for (const y of [55,99,143,377,421,465,509]) tree(30,y);
+    path([[59,0],[59,560]], null, 2, '#809098');
+    text('単位：m', 779, 545, 16);
+  } else if (mode === 'corner') {
+    // 道路に接する二辺と隅切りを示す白黒図。
+    path([[70,0],[210,0],[210,371],[259,420],[840,420],[840,540],[70,540]], '#efefef', 0);
+    path([[70,0],[70,540],[840,540]], null);
+    path([[210,0],[210,371],[259,420],[840,420]], null);
+    const corners = [[210,60],[690,60],[642,420],[259,420],[210,371]];
+    path(corners, white, 4);
+    for (const [x,y] of corners) { dot(x,y,6,ink); dot(x,y,3,white); }
+    text('隣　地',450,30);
+    text('隣　地',740,262,22,500,ink,up);
+    text('公道　幅員 約 4.7 m',140,230,24,500,ink,up);
+    text('公道　幅員 約 4.0 m',456,480,24,600);
+    text('16.00 m',450,88);
+    text('12.11 m',632,239,21,500,ink,up+0.133);
+    text('12.77 m',450,390);
+    text('10.37 m',238,217,21,500,ink,up);
+    text('2.31 m',263,363,18,500,ink,0.785);
+    text('売　地',436,180,32,700);
+    text('181.07 ㎡',436,237,42,700);
+    text('（約54.77坪）',436,288,23);
+    north(765,90);
+  } else if (mode === 'flag') {
+    north(757,102);
+    box(0,435,840,105,road,0);
+    path([[0,435],[840,435]],null);
+    path([[0,540],[840,540]],null);
+    text('市道　幅員 6.0 m',420,487,24,600);
+    path([[126,33],[686,33],[686,435],[626,435],[626,237],[126,237]],'#d9eaf7',3);
+    box(126,237,500,198,'#f9e8c8',3);
+    lot('B 区画','315.30',403,128,'#275881');
+    lot('A 区画','247.50',375,324,'#895222');
+    text('28.00 m',406,56,18);
+    text('25.00 m',375,409,18);
+    text('10.20 m',100,136,18,500,ink,up);
+    text('9.90 m',100,337,18,500,ink,up);
+    text('20.10 m',714,232,18,500,ink,up);
+    text('専用通路',656,322,21,600,ink,up);
+    path([[630,395],[682,395]],null);
+    text('3.0 m',656,417,17,700);
+    text('隣地',44,230,21,500,ink,up);
+  } else if (mode === 'river') {
+    box(0,0,840,83,'#dcebd2',0);
+    box(0,22,840,34,'#f7f6e9',0);
+    for (const x of [26,82,162,216,633,697,761,812]) tree(x,24);
+    text('さくら緑道',420,40,21,700,green);
+    path([[0,490],[840,371],[840,483],[0,602]],road,0);
+    path([[0,490],[840,371]],null);
+    path([[0,602],[840,483]],null);
+    text('南側道路　約 5.5 m',446,483,24,600,ink,-0.141);
+    north(787,163);
+    for(let i=0;i<3;i++){
+      const x = 84+i*224, y = 490-x*119/840;
+      path([[x,83],[x+224,83],[x+224,y-31.733],[x,y]],['#fde2d7','#fff0bb','#d9efe2'][i],3);
+      lot('第'+(i+1)+'区画',['212.37','194.60','176.83'][i],x+112,258-i*15);
+      text('11.20 m',x+112,110,19);
+      text('11.31 m',x+112,y-43,19,500,ink,-0.141);
+    }
+  } else if (mode === 'rooms') {
+    north(774,115);
+    box(126,462,563,64,road);
+    text('バルコニー',407,495,20);
+    box(126,44,563,418,'#fff1d8',6);
+    box(126,44,181,206,'#fae0ca',5);
+    box(307,44,102,147,'#fffcf5',5);
+    box(409,44,79,147,'#d7edf7',5);
+    box(488,44,94,147,'#d7edf7',5);
+    box(582,44,107,147,'#d7edf7',5);
+    box(126,250,181,212,'#fae0ca',5);
+    box(126,216,181,34,'#e0caaf',3);
+    box(126,250,181,34,'#e0caaf',3);
+    text('洋室',215,113,24,700);
+    text('5.5帖',215,150);
+    text('収納',215,232,18);
+    text('収納',215,268,18);
+    text('洋室',215,350,24,700);
+    text('6.0帖',215,385);
+    text('玄関',358,125,20);
+    text('WC',449,120,19);
+    text('洗面',535,120,20);
+    box(598,61,76,47,white);
+    text('浴室',637,144,20);
+    // 玄関、廊下と水回りの開口部。
+    box(327,39,60,11,white);
+    for (const x of [328,425,506]) box(x,185,52,12,'#fff1d8',0);
+    box(576,122,12,52,'#d7edf7',0);
+    box(451,223,204,53,white);
+    box(474,233,60,31,road);
+    for(const x of [594,623])dot(x,249,11,ink);
+    text('LDK',494,346,34,700);
+    text('15.0帖',494,386,25);
+    for (const x of [152,355,529]) box(x,456,130,12,white,2);
+    for(const y of [149,297]){
+      box(300,y,14,55,'#fff1d8',0);
+      ctx.beginPath();ctx.moveTo(307,y);ctx.lineTo(252,y);
+      ctx.arc(307,y,55,Math.PI,Math.PI/2,true);ctx.lineWidth=2;ctx.stroke();
+    }
+  } else if (mode === 'access') {
+    box(0,0,840,560,'#f3f0e7',0);
+    for(const x of [115,310,535,728])path([[x,0],[x,560]],null,35,white);
+    for(const y of [84,268,423])path([[0,y],[840,y]],null,38,white);
+    box(552,104,158,145,'#c3e0ba',0);
+    text('中央公園',630,179,23,600,green);
+    path([[0,501],[840,501]],null,18);
+    ctx.setLineDash([15,12]);path([[0,501],[840,501]],null,10,white);ctx.setLineDash([]);
+    box(36,465,221,65,ink);
+    text('あおば駅',147,498,27,700,white);
+    path([[115,460],[115,423],[310,423],[310,268],[535,268],[535,142]],null,11,'#ce5237');
+    dot(535,142,16,'#ce5237');
+    box(361,104,142,78,'#ce5237',0);
+    text('現 地',432,142,28,700,white);
+    text('小学校',206,353,24,600);
+    text('スーパー',420,352,23);
+    text('郵便局',627,349,23);
+    text('駅前通り',209,267,18);
+    north(793,133);
+  }
+}
+
 const canvas=el('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true})
-let current,serial=0
-function sample(){
+let current,serial=0,selected=0
+const cards=listings.map(([mode,title,caption],index)=>{
+ const thumb=document.createElement('canvas'),button=document.createElement('button'),status=document.createElement('small')
+ thumb.width=840;thumb.height=560
+ const pen=thumb.getContext('2d')
+ drawListing(pen,mode)
+ const image=pen.getImageData(0,0,thumb.width,thumb.height)
+ button.type='button';button.append(thumb,title,status);el('gallery').append(button)
+ button.onclick=()=>sample(index)
+ return {image,button,status,caption,title}
+})
+function select(index){
+ selected=index
+ cards.forEach((card,i)=>card.button.setAttribute('aria-pressed',String(index===i)))
+ el('caption').value=cards[index]?.caption??''
+ canvas.setAttribute('aria-label',cards[index]?.title??'判定対象の画像')
+}
+function sample(index=0){
  serial++;el('file').value='';el('error').textContent=''
- current=fixture(el('mode').value)
- canvas.width=current.width;canvas.height=current.height;ctx.putImageData(new ImageData(current.data,current.width,current.height),0,0)
+ if(index>=0)el('mode').value=''
+ select(index)
+ current=cards[index]?.image??fixture(el('mode').value)
+ canvas.width=current.width;canvas.height=current.height
+ ctx.putImageData(current instanceof ImageData?current:new ImageData(current.data,current.width,current.height),0,0)
  render()
+}
+// しきい値や説明文が変わったときだけ対象の図を再判定する。
+function compare(threshold){
+ let count=0
+ for(const card of cards){
+  if(card.threshold!==threshold||card.lastCaption!==card.caption){
+   card.result=classifyPlot(card.image,card.caption,{threshold})
+   card.threshold=threshold;card.lastCaption=card.caption
+   const {category,score}=card.result
+   card.status.dataset.kind=category
+   card.status.textContent=({plot:'候補',unknown:'保留',floor:'間取り',map:'案内図',photo:'写真',blank:'白紙'})[category]+' '+score.toFixed(2)
+  }
+  if(card.result.category==='plot')count++
+ }
+ el('count').textContent='販売資料の区画図候補　'+ count +' / '+cards.length+' 枚'
 }
 function render(){
  const caption=el('caption').value,threshold=Number(el('threshold').value)/100
  el('value').textContent=threshold.toFixed(2)
- const {category,metrics:m,score,reasons}=classifyPlot(current,caption,{threshold})
+ if(cards[selected])cards[selected].caption=caption
+ compare(threshold)
+ const {category,metrics:m,score,reasons}=cards[selected]?.result??classifyPlot(current,caption,{threshold})
  el('result').textContent=({plot:'区画図の候補（要確認）',unknown:'判定保留',blank:'白紙・単色',floor:'間取り図の説明あり',map:'地図の説明あり',photo:'写真・濃淡の多い画像'})[category]
  el('reason').textContent='候補スコア '+score.toFixed(2)+' ／ '+(m.monochrome?'白黒':'カラー')+' ／ 長い辺 '+m.runs+' 本'
  el('metrics').textContent='白地 '+(m.paper*100).toFixed(1)+'%　暗部 '+(m.ink*100).toFixed(1)+'%　平坦部 '+(m.flat*100).toFixed(1)+'%'
- const hint=document.createElement('small');hint.textContent=reasons.join(' · ');el('metrics').append(hint)
+ const hint=document.createElement('small');const labels={'flat-fills':'平坦な塗り','limited-tones':'色数が少ない','aligned-edges':'直線が多い','white-margin':'白い余白','line-density':'線の密度','dark-ink':'暗い線','candidate':'候補','no-detail':'特徴なし','continuous-tone':'連続した濃淡','insufficient-detail':'情報不足','unclear-geometry':'形状が不明瞭','below-threshold':'しきい値未満','caption-plot':'区画図の説明','caption-map':'地図の説明','caption-floor':'間取り図の説明','caption-photo':'写真の説明'}
+ hint.textContent=reasons.map(reason=>labels[reason]??reason).join(' · ');el('metrics').append(hint)
  code.value="import { classifyPlot } from 'kukakuzu';\nconst image = ctx.getImageData(0, 0, canvas.width, canvas.height);\nconst result = classifyPlot(image, "+JSON.stringify(caption)+", { threshold: "+threshold+" });\nconsole.log(result.category, result.metrics, result.reasons);"
 }
 el('file').onchange=async()=>{
@@ -237,9 +506,18 @@ el('file').onchange=async()=>{
  if(Math.min(img.width,img.height)*scale<2)throw Error()
  canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale)
  ctx.drawImage(img,0,0,canvas.width,canvas.height)
+ el('mode').value='';select(-1);canvas.setAttribute('aria-label',file.name)
  current=ctx.getImageData(0,0,canvas.width,canvas.height);render()
  }finally{img.close()}
  }catch{if(id===serial)el('error').textContent='読み込めません。前の結果を表示中です。JPEG・PNG・WebP をお試しください。'}
 }
-el('mode').onchange=sample;el('threshold').oninput=el('caption').oninput=render;controls.onreset=()=>setTimeout(sample,0);sample()
+function setCaptions(){
+ cards.forEach((card,i)=>card.caption=el('captions').checked?listings[i][2]:'')
+ if(cards[selected])el('caption').value=cards[selected].caption
+}
+el('captions').onchange=()=>{setCaptions();render()}
+el('mode').onchange=()=>sample(el('mode').value?-1:0)
+el('threshold').oninput=el('caption').oninput=render
+controls.onreset=()=>setTimeout(()=>{setCaptions();sample()},0)
+sample()
 </script></html>

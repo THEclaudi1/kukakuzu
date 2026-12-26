@@ -112,7 +112,8 @@ export type Metrics = ReturnType<typeof measure>;
 export function captionHint(text: string) {
   const s = text.normalize('NFKC').replace(/\s/g, '');
   if (/間取|参考プラン|平面図|建物プラン/.test(s)) return 'floor';
-  if (/案内図|地図|周辺図|アクセスマップ|位置図/.test(s)) return 'map';
+  // 「敷地図」の末尾は地図扱いせず、別に記載された地図の説明は優先する。
+  if (/案内図|(?:^|[^敷])地図|周辺図|アクセスマップ|位置図/.test(s)) return 'map';
   if (/現地写真|現況写真|外観|内観|前面道路写真|航空写真/.test(s))
     return 'photo';
   if (

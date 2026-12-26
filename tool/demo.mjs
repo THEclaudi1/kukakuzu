@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 const read = (p) => readFileSync(p, 'utf8');
-const sources = ['dist/index.js', 'tool/fixtures.mjs'];
+const sources = ['dist/index.js', 'tool/fixtures.mjs', 'tool/listings.mjs'];
 const runtime = sources
   .map((p) =>
     read(p)
