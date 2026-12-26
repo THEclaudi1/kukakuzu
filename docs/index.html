@@ -232,6 +232,28 @@ function fixture(mode, size = 160) {
   return { width: size, height: size, data };
 }
 
+// Rotate the synthetic monochrome plan by 15 degrees about its center.
+// Nearest-neighbor sampling preserves the two ink/paper tones.
+function tiltedPlan() {
+  const { width, height, data: source } = fixture('plan');
+  const data = new Uint8ClampedArray(source.length).fill(255);
+  const cx = (width - 1) / 2;
+  const cy = (height - 1) / 2;
+  const angle = Math.PI / 12;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      // Inverse mapping: sample the unrotated image, leaving outside white.
+      const sx = Math.round(cx + cos * (x - cx) + sin * (y - cy));
+      const sy = Math.round(cy - sin * (x - cx) + cos * (y - cy));
+      if (sx < 0 || sx >= width || sy < 0 || sy >= height) continue;
+      const i = 4 * (sy * width + sx);
+      data.set(source.subarray(i, i + 4), 4 * (y * width + x));
+    }
+  }
+  return { width, height, data };
+}
+
 // 架空の販売資料。判定に渡す説明文は画像の描画と切り離す。
 const listings = [
   ['estate', '全6区画の分譲地', '全体区画図'],

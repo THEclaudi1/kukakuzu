@@ -6,13 +6,35 @@ import {
   measure,
   captionHint,
 } from '../dist/index.js';
-import { fixture } from '../tool/fixtures.mjs';
+import { fixture, tiltedPlan } from '../tool/fixtures.mjs';
 const plot = fixture('plan'),
   color = fixture('pastel');
 test('line drawing and white margins', () => {
   const a = classifyPlot(plot);
   assert.equal(a.category, 'plot');
   assert.ok(a.metrics.monochrome && a.needsReview);
+});
+test('tilted plan retains tones and detail but loses aligned runs', () => {
+  const image = tiltedPlan();
+  const upright = classifyPlot(plot);
+  const tilted = classifyPlot(image);
+  assert.equal(image.width, plot.width);
+  assert.equal(image.height, plot.height);
+  assert.notDeepEqual(image.data, plot.data);
+  assert.ok(tilted.metrics.monochrome);
+  assert.equal(tilted.metrics.concentration, 1);
+  assert.ok(Math.abs(tilted.metrics.paper - upright.metrics.paper) < 0.01);
+  assert.ok(Math.abs(tilted.metrics.ink - upright.metrics.ink) < 0.01);
+  assert.ok(tilted.metrics.edges > 0 && tilted.metrics.flat > 0.9);
+  assert.ok(tilted.metrics.runs < upright.metrics.runs);
+  assert.ok(tilted.metrics.longest < upright.metrics.longest);
+  // Rotation can defeat the axis-aligned geometry check; keep it for review.
+  assert.equal(tilted.category, 'unknown');
+  assert.equal(tilted.needsReview, true);
+  assert.ok(tilted.reasons.includes('unclear-geometry'));
+  const captioned = classifyPlot(image, '区画図');
+  assert.equal(captioned.category, 'plot');
+  assert.equal(captioned.needsReview, true);
 });
 test('pastel fill', () => {
   const a = classifyPlot(color);
